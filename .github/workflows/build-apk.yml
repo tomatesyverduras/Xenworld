@@ -1,10 +1,10 @@
 name: Compilar APK de Xenworld
 
-# Se ejecuta solo en cada push a main, en cada PR y al empujar un tag v*
+# Se ejecuta solo en cada push a main/master, en cada PR y al empujar un tag v*
 # (p. ej. v0.1.0 -> además crea una Release en GitHub con el APK adjunto).
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
