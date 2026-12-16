@@ -1,0 +1,75 @@
+name: Compilar APK de Xenworld
+
+# Se ejecuta solo en cada push a main, en cada PR y al empujar un tag v*
+# (p. ej. v0.1.0 -> además crea una Release en GitHub con el APK adjunto).
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # necesario para crear Releases al empujar tags
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: SDK de Android 35
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar plataforma y build-tools
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      # El proyecto no incluye el wrapper binario (gradle-wrapper.jar):
+      # GitSync sube mejor solo texto. Aquí se genera si falta.
+      - name: Generar el wrapper de Gradle si falta
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.9 --distribution-type bin
+          fi
+          chmod +x gradlew
+
+      - name: Compilar APK debug (instalable)
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Compilar APK release
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Renombrar APKs con versión
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/Xenworld-debug-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/Xenworld-release-unsigned-${GITHUB_SHA::7}.apk" || true
+          ls -lh dist
+
+      - name: Publicar artefactos descargables
+        uses: actions/upload-artifact@v4
+        with:
+          name: Xenworld-APKs
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Crear Release al empujar un tag v*
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true
