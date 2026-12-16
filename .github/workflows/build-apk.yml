@@ -30,12 +30,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: SDK de Android 35
-        uses: android-actions/setup-android@v3
-
-      - name: Instalar plataforma y build-tools
+      # El runner de GitHub ya trae el SDK de Android; solo instalamos la plataforma 35.
+      # (No usamos android-actions/setup-android: su v3 falla buscando el paquete 'tools'.)
+      - name: Instalar plataforma Android 35 y build-tools
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$PATH"
+          if ! command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+            export PATH="$(dirname "$SDKMANAGER"):$PATH"
+          fi
+          yes | sdkmanager --licenses || true
+          yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       # El proyecto no incluye el wrapper binario (gradle-wrapper.jar):
       # GitSync sube mejor solo texto. Aquí se genera si falta.
